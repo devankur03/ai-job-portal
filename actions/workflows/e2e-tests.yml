@@ -1,0 +1,160 @@
+# name: E2E Tests
+
+# on:
+#   push:
+#     branches: [main, develop]
+#   pull_request:
+#     branches: [main, develop]
+#   workflow_dispatch:
+
+# env:
+#   DATABASE_URL: postgresql://postgres:postgres@localhost:5432/job_portal_test?schema=public
+#   JWT_SECRET: test-secret-key-for-e2e-testing-purposes-min-32-chars
+#   JWT_EXPIRES_IN: 1d
+#   NODE_ENV: test
+#   MOCK_OPENAI: true
+#   MOCK_S3: true
+ 
+# jobs:
+#   e2e-tests:
+#     name: Run E2E Tests
+#     runs-on: ubuntu-latest
+#     timeout-minutes: 30
+
+#     services:
+#       postgres:
+#         image: postgres:15-alpine
+#         env:
+#           POSTGRES_USER: postgres
+#           POSTGRES_PASSWORD: postgres
+#           POSTGRES_DB: job_portal_test
+#         ports:
+#           - 5432:5432
+#         options: >-
+#           --health-cmd pg_isready
+#           --health-interval 10s
+#           --health-timeout 5s
+#           --health-retries 5
+
+#     steps:
+#       - name: Checkout repository
+#         uses: actions/checkout@v4
+
+#       - name: Setup Node.js
+#         uses: actions/setup-node@v4
+#         with:
+#           node-version: '20'
+#           cache: 'npm'
+
+#       - name: Install root dependencies
+#         run: npm install
+
+#       - name: Install backend dependencies
+#         working-directory: ./backend
+#         run: npm install
+
+#       - name: Install frontend dependencies
+#         working-directory: ./frontend
+#         run: npm install
+
+#       - name: Setup database
+#         working-directory: ./backend
+#         run: npx prisma db push
+#         env:
+#           DATABASE_URL: ${{ env.DATABASE_URL }}
+
+#       - name: Install Playwright browsers
+#         run: npx playwright install --with-deps chromium
+
+#       - name: Build frontend
+#         working-directory: ./frontend
+#         run: npm run build
+
+#       - name: Start backend server
+#         working-directory: ./backend
+#         run: npm run dev &
+#         env:
+#           DATABASE_URL: ${{ env.DATABASE_URL }}
+#           JWT_SECRET: ${{ env.JWT_SECRET }}
+#           JWT_EXPIRES_IN: ${{ env.JWT_EXPIRES_IN }}
+#           NODE_ENV: test
+#           PORT: 5000
+
+#       - name: Start frontend server
+#         working-directory: ./frontend
+#         run: npm run start &
+#         env:
+#           NEXT_PUBLIC_API_URL: http://localhost:5000/api/v1
+
+#       - name: Wait for servers to be ready
+#         run: |
+#           echo "Waiting for backend..."
+#           npx wait-on http://localhost:5000/api/v1/health --timeout 60000
+#           echo "Waiting for frontend..."
+#           npx wait-on http://localhost:3000 --timeout 60000
+#           echo "Servers are ready!"
+
+#       - name: Run Playwright tests
+#         run: npx playwright test --project=chromium
+#         env:
+#           BASE_URL: http://localhost:3000
+#           API_URL: http://localhost:5000/api/v1
+#           CI: true
+
+#       - name: Upload test results
+#         uses: actions/upload-artifact@v4
+#         if: always()
+#         with:
+#           name: playwright-report
+#           path: playwright-report/
+#           retention-days: 30
+
+#       - name: Upload test screenshots
+#         uses: actions/upload-artifact@v4
+#         if: failure()
+#         with:
+#           name: test-screenshots
+#           path: test-results/
+#           retention-days: 7
+
+#   e2e-tests-staging:
+#     name: Run E2E Tests (Staging)
+#     runs-on: ubuntu-latest
+#     if: github.ref == 'refs/heads/main'
+#     needs: e2e-tests
+#     timeout-minutes: 30
+
+#     steps:
+#       - name: Checkout repository
+#         uses: actions/checkout@v4
+
+#       - name: Setup Node.js
+#         uses: actions/setup-node@v4
+#         with:
+#           node-version: '20'
+#           cache: 'npm'
+
+#       - name: Install dependencies
+#         run: npm install
+
+#       - name: Install Playwright browsers
+#         run: npx playwright install --with-deps chromium
+
+#       - name: Run Playwright tests against staging
+#         run: npx playwright test --project=chromium
+#         env:
+#           BASE_URL: ${{ secrets.STAGING_URL }}
+#           API_URL: ${{ secrets.STAGING_API_URL }}
+#           TEST_CANDIDATE_EMAIL: ${{ secrets.STAGING_TEST_CANDIDATE_EMAIL }}
+#           TEST_CANDIDATE_PASSWORD: ${{ secrets.STAGING_TEST_CANDIDATE_PASSWORD }}
+#           TEST_RECRUITER_EMAIL: ${{ secrets.STAGING_TEST_RECRUITER_EMAIL }}
+#           TEST_RECRUITER_PASSWORD: ${{ secrets.STAGING_TEST_RECRUITER_PASSWORD }}
+#           CI: true
+
+#       - name: Upload staging test results
+#         uses: actions/upload-artifact@v4
+#         if: always()
+#         with:
+#           name: playwright-report-staging
+#           path: playwright-report/
+#           retention-days: 30
